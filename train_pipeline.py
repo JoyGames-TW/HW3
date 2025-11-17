@@ -33,6 +33,7 @@ from src.evaluate import (
     print_evaluation_summary,
     validate_performance
 )
+from src.visualizations import generate_all_visualizations
 
 
 # Configure logging
@@ -234,6 +235,18 @@ def main():
             model_type=args.model,
             dataset_size=len(y_test),
             train_test_ratio=args.test_size
+        )
+        
+        # Generate prediction probabilities for visualizations
+        y_pred_proba = model.predict_proba(X_test_tfidf)
+        
+        # Generate all visualizations
+        generate_all_visualizations(
+            y_test,
+            y_pred,
+            y_pred_proba,
+            model_name=args.model.replace('_', ' ').title(),
+            output_dir='results'
         )
         
         logger.info("✅ Results saved successfully")

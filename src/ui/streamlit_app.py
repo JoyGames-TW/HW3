@@ -14,7 +14,11 @@ import os
 from pathlib import Path
 import json
 import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
 from PIL import Image
+from sklearn.metrics import roc_curve, auc
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -235,6 +239,104 @@ def display_sidebar():
 
 
 # =============================================================================
+# Visualization Functions
+# =============================================================================
+
+@st.cache_data
+def create_metrics_comparison_chart():
+    """Create metrics comparison bar chart."""
+    metrics_path = "results/metrics.json"
+    
+    if not Path(metrics_path).exists():
+        return None
+    
+    with open(metrics_path, 'r', encoding='utf-8') as f:
+        metrics_data = json.load(f)
+    
+    if not metrics_data:
+        return None
+    
+    # Extract data
+    models = []
+    accuracies = []
+    precisions = []
+    recalls = []
+    f1_scores = []
+    
+    for entry in metrics_data:
+        model_name = entry.get('model_type', 'Unknown').replace('_', ' ').title()
+        models.append(model_name)
+        
+        metrics = entry.get('metrics', {})
+        accuracies.append(metrics.get('accuracy', 0))
+        precisions.append(metrics.get('precision', 0))
+        recalls.append(metrics.get('recall', 0))
+        f1_scores.append(metrics.get('f1_score', 0))
+    
+    # Create figure
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    x = np.arange(len(models))
+    width = 0.2
+    
+    ax.bar(x - 1.5*width, accuracies, width, label='Accuracy', color='#3498db')
+    ax.bar(x - 0.5*width, precisions, width, label='Precision', color='#2ecc71')
+    ax.bar(x + 0.5*width, recalls, width, label='Recall', color='#e74c3c')
+    ax.bar(x + 1.5*width, f1_scores, width, label='F1-Score', color='#f39c12')
+    
+    ax.set_xlabel('Model', fontsize=12, fontweight='bold')
+    ax.set_ylabel('Score', fontsize=12, fontweight='bold')
+    ax.set_title('Model Performance Comparison', fontsize=14, fontweight='bold')
+    ax.set_xticks(x)
+    ax.set_xticklabels(models, rotation=15, ha='right')
+    ax.legend(loc='lower right')
+    ax.grid(axis='y', alpha=0.3)
+    ax.set_ylim([0, 1.05])
+    
+    plt.tight_layout()
+    return fig
+
+
+@st.cache_data
+def create_performance_radar_chart():
+    """Create radar chart for model performance."""
+    metrics_data = load_metrics()
+    
+    if not metrics_data or 'metrics' not in metrics_data:
+        return None
+    
+    metrics = metrics_data['metrics']
+    
+    categories = ['Accuracy', 'Precision', 'Recall', 'F1-Score']
+    values = [
+        metrics.get('accuracy', 0),
+        metrics.get('precision', 0),
+        metrics.get('recall', 0),
+        metrics.get('f1_score', 0)
+    ]
+    
+    N = len(categories)
+    angles = [n / float(N) * 2 * np.pi for n in range(N)]
+    values += values[:1]
+    angles += angles[:1]
+    
+    fig, ax = plt.subplots(figsize=(6, 6), subplot_kw=dict(projection='polar'))
+    
+    ax.plot(angles, values, 'o-', linewidth=2, color='#3498db')
+    ax.fill(angles, values, alpha=0.25, color='#3498db')
+    ax.set_xticks(angles[:-1])
+    ax.set_xticklabels(categories, fontsize=10)
+    ax.set_ylim(0, 1)
+    ax.grid(True)
+    
+    model_name = metrics_data.get('model_type', 'Model').replace('_', ' ').title()
+    ax.set_title(f'{model_name} Performance', fontsize=12, fontweight='bold', pad=20)
+    
+    plt.tight_layout()
+    return fig
+
+
+# =============================================================================
 # Main Application
 # =============================================================================
 
@@ -243,6 +345,19 @@ def main():
     
     # Display sidebar
     display_sidebar()
+    
+    # Create tabs for different sections
+    tab1, tab2 = st.tabs(["🔮 Prediction", "📊 Visualizations"])
+    
+    with tab1:
+        show_prediction_interface()
+    
+    with tab2:
+        show_visualizations()
+
+
+def show_prediction_interface():
+    """Show the main prediction interface."""
     
     # Main title
     st.title("📧 SMS Spam Classifier")
@@ -390,6 +505,108 @@ def main():
         <p>Homework 3 - Machine Learning Project</p>
     </div>
     """, unsafe_allow_html=True)
+
+
+def show_visualizations():
+    """Show advanced visualizations."""
+    
+    st.title("📊 Performance Visualizations")
+    st.markdown("""
+    Explore detailed performance metrics and visualizations of the SMS spam classifier.
+    """)
+    
+    # Load metrics
+    metrics_data = load_metrics()
+    
+    if not metrics_data:
+        st.warning("No metrics data available. Please train a model first.")
+        return
+    
+    # Display key metrics in cards
+    st.subheader("📈 Performance Summary")
+    
+    metrics = metrics_data.get('metrics', {})
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.metric(
+            "Accuracy",
+            f"{metrics.get('accuracy', 0):.2%}",
+            help="Overall correctness of predictions"
+        )
+    
+    with col2:
+        st.metric(
+            "Precision",
+            f"{metrics.get('precision', 0):.2%}",
+            help="Accuracy of spam predictions"
+        )
+    
+    with col3:
+        st.metric(
+            "Recall",
+            f"{metrics.get('recall', 0):.2%}",
+            help="Percentage of spam correctly identified"
+        )
+    
+    with col4:
+        st.metric(
+            "F1-Score",
+            f"{metrics.get('f1_score', 0):.2%}",
+            help="Harmonic mean of precision and recall"
+        )
+    
+    st.markdown("---")
+    
+    # Create two columns for charts
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.subheader("🎯 Performance Radar")
+        radar_fig = create_performance_radar_chart()
+        if radar_fig:
+            st.pyplot(radar_fig)
+        else:
+            st.info("Radar chart not available")
+    
+    with col2:
+        st.subheader("🔄 Confusion Matrix")
+        cm_image = load_confusion_matrix_image()
+        if cm_image:
+            st.image(cm_image, use_column_width=True)
+        else:
+            st.info("Confusion matrix not available")
+    
+    st.markdown("---")
+    
+    # Model comparison (if multiple models trained)
+    st.subheader("📊 Model Comparison")
+    comparison_fig = create_metrics_comparison_chart()
+    if comparison_fig:
+        st.pyplot(comparison_fig)
+    else:
+        st.info("Train multiple models to see comparison")
+    
+    st.markdown("---")
+    
+    # Dataset information
+    st.subheader("ℹ️ Dataset Information")
+    
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        if 'dataset_size' in metrics_data:
+            st.info(f"**Test Samples:** {metrics_data['dataset_size']}")
+    
+    with col2:
+        if 'train_test_ratio' in metrics_data:
+            test_pct = metrics_data['train_test_ratio'] * 100
+            st.info(f"**Test Split:** {test_pct:.0f}%")
+    
+    with col3:
+        if 'model_type' in metrics_data:
+            model_name = metrics_data['model_type'].replace('_', ' ').title()
+            st.info(f"**Model:** {model_name}")
 
 
 # =============================================================================
