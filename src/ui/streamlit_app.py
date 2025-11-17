@@ -52,8 +52,11 @@ def load_artifacts():
         Tuple of (model, vectorizer) or (None, None) if loading fails
     """
     try:
+        # Get the project root directory (3 levels up from this file)
+        project_root = Path(__file__).parent.parent.parent
+        
         # Try to load the most recent model (or fallback to specific one)
-        model_files = list(Path("models").glob("*.pkl"))
+        model_files = list((project_root / "models").glob("*.pkl"))
         
         # Filter for model files (not vectorizer)
         model_files = [f for f in model_files if 'vectorizer' not in f.name.lower()]
@@ -69,8 +72,8 @@ def load_artifacts():
         model = load_model(str(model_path))
         
         # Load vectorizer
-        vectorizer_path = "models/tfidf_vectorizer.pkl"
-        if not Path(vectorizer_path).exists():
+        vectorizer_path = project_root / "models" / "tfidf_vectorizer.pkl"
+        if not vectorizer_path.exists():
             st.error(f"Vectorizer not found at {vectorizer_path}")
             return None, None
         
@@ -90,9 +93,11 @@ def load_metrics():
     Returns:
         Dictionary of metrics or None if loading fails
     """
-    metrics_path = "results/metrics.json"
+    # Get the project root directory (3 levels up from this file)
+    project_root = Path(__file__).parent.parent.parent
+    metrics_path = project_root / "results" / "metrics.json"
     
-    if not Path(metrics_path).exists():
+    if not metrics_path.exists():
         return None
     
     try:
@@ -118,9 +123,11 @@ def load_confusion_matrix_image():
     Returns:
         PIL Image or None if loading fails
     """
-    cm_path = "results/confusion_matrix.png"
+    # Get the project root directory (3 levels up from this file)
+    project_root = Path(__file__).parent.parent.parent
+    cm_path = project_root / "results" / "confusion_matrix.png"
     
-    if not Path(cm_path).exists():
+    if not cm_path.exists():
         return None
     
     try:
@@ -245,9 +252,11 @@ def display_sidebar():
 @st.cache_data
 def create_metrics_comparison_chart():
     """Create metrics comparison bar chart."""
-    metrics_path = "results/metrics.json"
+    # Get the project root directory (3 levels up from this file)
+    project_root = Path(__file__).parent.parent.parent
+    metrics_path = project_root / "results" / "metrics.json"
     
-    if not Path(metrics_path).exists():
+    if not metrics_path.exists():
         return None
     
     with open(metrics_path, 'r', encoding='utf-8') as f:

@@ -1,0 +1,3 @@
+@echo off
+echo Starting Streamlit app...
+python -m streamlit run src\ui\streamlit_app.py
