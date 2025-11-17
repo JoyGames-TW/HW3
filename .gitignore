@@ -22,8 +22,6 @@ ENV/
 *.swo
 
 # Model artifacts
-models/*.pkl
-models/*.joblib
 
 # Data cache
 data/processed/
